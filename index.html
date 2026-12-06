@@ -1,0 +1,190 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather Companion</title>
+  <link rel="stylesheet" href="weather.css">
+</head>
+
+<body>
+  <div class="app-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-icon">☁️</span>
+        <h1>Weather<br>Companion</h1>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <a href="#home" class="nav-link active">⌂ Home</a>
+        <a href="#saved-cities" class="nav-link">♡ Saved Cities</a>
+        <a href="#settings" class="nav-link">⚙ Settings</a>
+      </nav>
+    </aside>
+
+    <!-- MAIN DASHBOARD -->
+    <main class="weather-app" id="home">
+
+      <!-- HEADER -->
+      <header class="dashboard-header">
+        <div class="welcome-content">
+          <h2>Good morning! 💗</h2>
+          <p>Let's check the weather today. How's your day going?</p>
+        </div>
+
+        <button class="profile-button" type="button">
+          ♙ My Profile
+        </button>
+      </header>
+
+      <!-- PROFILE SETUP -->
+      <section class="profile-setup" id="settings">
+        <h2>Let's get to know each other!</h2>
+        <p>What should I call you?</p>
+
+        <label for="user-name">Your nickname</label>
+        <input
+          type="text"
+          id="user-name"
+          placeholder="Enter your nickname"
+          maxlength="30"
+        >
+
+        <button id="save-name-btn" type="button">
+          Save Name
+        </button>
+      </section>
+
+      <!-- CITY SEARCH -->
+      <section class="search-section">
+        <label for="city-search">Search for a city</label>
+
+        <div class="search-bar">
+          <div class="search-input-wrapper">
+            <input
+              type="text"
+              id="city-search"
+              placeholder="Search for a city (e.g. Taipei, Tokyo, London)"
+              autocomplete="off"
+            >
+
+            <div id="city-suggestions"></div>
+          </div>
+
+          <button id="get-weather-btn" type="button">
+            Get Weather
+          </button>
+        </div>
+      </section>
+
+      <!-- DASHBOARD CONTENT -->
+      <div class="dashboard-grid">
+
+        <!-- LEFT: SAVED CITIES -->
+        <section class="favorites-section" id="saved-cities">
+          <div class="section-header">
+            <h2>Your Saved Cities 💗</h2>
+          </div>
+
+          <p>Your favorite places, all in one spot!</p>
+
+          <div class="favorite-cities-container"></div>
+        </section>
+
+        <!-- RIGHT: WEATHER INFORMATION -->
+        <div class="weather-column">
+
+          <!-- CURRENT WEATHER -->
+          <section class="weather-display">
+
+            <div class="weather-main">
+              <div class="weather-location-header">
+                <p id="location"></p>
+
+                <button
+                  id="save-city-btn"
+                  class="save-city-btn"
+                  type="button"
+                  aria-label="Save city"
+                  aria-pressed="false"
+                  hidden 
+                >
+                  ♡
+                </button>
+              </div>
+
+              <div class="weather-summary">
+                <img
+                  id="weather-icon"
+                  src=""
+                  alt="Weather icon"
+                  hidden
+                >
+
+                <div class="temperature-info">
+                  <p id="main-temperature"></p>
+                  <p id="weather-main"></p>
+                </div>
+              </div>
+            </div>
+
+            <!-- WEATHER DETAILS -->
+            <div class="weather-details">
+
+              <div class="weather-card">
+                <span class="weather-label">🌡 Feels Like</span>
+                <p id="feels-like"></p>
+              </div>
+
+              <div class="weather-card">
+                <span class="weather-label">💧 Humidity</span>
+                <p id="humidity"></p>
+              </div>
+
+              <div class="weather-card">
+                <span class="weather-label">💨 Wind</span>
+                <p id="wind"></p>
+              </div>
+
+              <div class="weather-card">
+                <span class="weather-label">🌬 Wind Gusts</span>
+                <p id="wind-gust"></p>
+              </div>
+
+            </div>
+
+            <!-- WEATHER COMPANION MESSAGE -->
+            <section class="companion-section">
+              <img
+                class="companion-avatar"
+                src="icons/companion.png"
+                alt="Your friendly weather companion"
+              >
+
+              <p id="companion-message" aria-live="polite">
+                Hello! Let's see what the weather is like today.
+              </p>
+            </section>
+
+          </section>
+
+          <!-- HOURLY FORECAST -->
+          <section class="hourly-section">
+            <div class="section-header">
+              <h2>◷ Next 12 Hours</h2>
+            </div>
+
+            <div id="hourly-forecast-container"></div>
+          </section>
+
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="weather.js"></script>
+</body>
+</html>
