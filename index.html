@@ -51,17 +51,21 @@
         <h2>Let's get to know each other!</h2>
         <p>What should I call you?</p>
 
-        <label for="user-name">Your nickname</label>
-        <input
-          type="text"
-          id="user-name"
-          placeholder="Enter your nickname"
-          maxlength="30"
-        >
+        <form id="profile-form">
+          <label for="user-name">Your nickname</label>
+          <input
+            type="text"
+            id="nickname"
+            name="required"
+            placeholder="Enter your nickname"
+            maxlength="30"
+            required
+          >
 
-        <button id="save-name-btn" type="button">
-          Save Name
-        </button>
+          <button id="save-name-btn" type="submit">
+            Save Name
+          </button>
+        </form>
       </section>
 
       <!-- CITY SEARCH -->
@@ -108,7 +112,7 @@
 
             <div class="weather-main">
               <div class="weather-location-header">
-                <p id="location"></p>
+                <h2 id="location"></h2>
 
                 <button
                   id="save-city-btn"
@@ -163,7 +167,7 @@
             </div>
 
             <!-- WEATHER COMPANION MESSAGE -->
-            <section class="companion-section">
+            <div class="companion-section">
               <img
                 class="companion-avatar"
                 src="icons/companion.png"
@@ -173,7 +177,7 @@
               <p id="companion-message" aria-live="polite">
                 Hello! Let's see what the weather is like today.
               </p>
-            </section>
+            </div>
 
           </section>
 
