@@ -56,13 +56,14 @@
           <input
             type="text"
             id="user-name"
+            class="form-input nickname-input"
             name="nickname"
             placeholder="Enter your nickname"
             maxlength="30"
             required
           >
 
-          <button id="save-name-btn" type="submit">
+          <button id="save-name-btn" class="btn-primary save-name-btn" type="submit">
             Save Name
           </button>
         </form>
@@ -77,6 +78,7 @@
             <input
               type="search"
               id="city-search"
+              class="form-input city-search-input"
               name="city"
               placeholder="Search for a city (e.g. Taipei, Tokyo, London)"
               autocomplete="off"
@@ -90,7 +92,7 @@
             <div id="city-suggestions" role="listbox" aria-label="City suggestions"></div>
           </div>
 
-          <button id="get-weather-btn" type="submit">
+          <button id="get-weather-btn" class="btn-primary get-weather-btn" type="submit">
             Get Weather
           </button>
         </form>
@@ -100,7 +102,7 @@
       <div class="dashboard-grid">
 
         <!-- LEFT: SAVED CITIES -->
-        <section class="favorites-section" id="saved-cities">
+        <section class="favorites-section panel" id="saved-cities">
           <div class="section-header">
             <h2>Your Saved Cities 💗</h2>
           </div>
@@ -114,7 +116,7 @@
         <div class="weather-column">
 
           <!-- CURRENT WEATHER -->
-          <section class="weather-display">
+          <section class="weather-display panel">
 
             <div class="weather-main">
               <div class="weather-location-header">
@@ -192,7 +194,7 @@
           </section>
 
           <!-- HOURLY FORECAST -->
-          <section class="hourly-section">
+          <section class="hourly-section panel">
             <div class="section-header">
               <h2>◷ Next 12 Hours</h2>
             </div>
