@@ -72,22 +72,28 @@
       <section class="search-section">
         <label for="city-search">Search for a city</label>
 
-        <div class="search-bar">
+        <form id="search-form" class="search-bar" role="search">
           <div class="search-input-wrapper">
             <input
-              type="text"
+              type="search"
               id="city-search"
+              name="city"
               placeholder="Search for a city (e.g. Taipei, Tokyo, London)"
               autocomplete="off"
+              required
+              role="combobox"
+              aria-autocomplete="list"
+              aria-controls="city-suggestions"
+              aria-expanded="false"
             >
 
-            <div id="city-suggestions"></div>
+            <div id="city-suggestions" role="listbox"></div>
           </div>
 
-          <button id="get-weather-btn" type="button">
+          <button id="get-weather-btn" type="submit" aria-label="City suggestions">
             Get Weather
           </button>
-        </div>
+        </form>
       </section>
 
       <!-- DASHBOARD CONTENT -->
@@ -129,8 +135,8 @@
               <div class="weather-summary">
                 <img
                   id="weather-icon"
-                  src=""
-                  alt="Weather icon"
+                  src="icons/companion.png"
+                  alt=""
                   hidden
                 >
 
