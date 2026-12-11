@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="check the weather, view hourly forecasts, save your favorite cities and receive personalized the messages from weather companion.">
+  <meta name="description" content="Check the weather, view hourly forecasts, save your favorite cities, and receive personalized messages from your weather companion.">
   <title>Weather Companion</title>
   <link rel="stylesheet" href="weather.css">
   <link rel="icon" href="icons/companion.png">
@@ -16,7 +16,7 @@
     <!-- SIDEBAR -->
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-icon">☁️</span>
+        <span class="brand-icon" aria-hidden="true">☁️</span>
         <h1>Weather<br>Companion</h1>
       </div>
 
@@ -87,10 +87,10 @@
               aria-expanded="false"
             >
 
-            <div id="city-suggestions" role="listbox"></div>
+            <div id="city-suggestions" role="listbox" aria-label="City suggestions"></div>
           </div>
 
-          <button id="get-weather-btn" type="submit" aria-label="City suggestions">
+          <button id="get-weather-btn" type="submit">
             Get Weather
           </button>
         </form>
@@ -118,7 +118,7 @@
 
             <div class="weather-main">
               <div class="weather-location-header">
-                <h2 id="location"></h2>
+                <h2 id="location">Current Weather</h2>
 
                 <button
                   id="save-city-btn"
