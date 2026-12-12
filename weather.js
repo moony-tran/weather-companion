@@ -445,7 +445,14 @@ profileForm.addEventListener("submit", (event) => {
   if (!userName) {
     return;
   }
-  localStorage.setItem("weatherUserName", userName);
+  try {
+    localStorage.setItem("weatherUserName", userName);
+  } catch (error) {
+    console.warn("Could not save nickname:", error);
+    profileStatus.textContent = "Could not save your nickname on this browser.";
+    return;
+  }
+  profileStatus.textContent = "";
   typeMessage(`Nice to meet you, ${userName}! 💗`);
   setProfileOpen(false);
   profileButton.focus();
@@ -454,7 +461,13 @@ profileForm.addEventListener("submit", (event) => {
 const profileSetup = document.getElementById("settings");
 const profileButton = document.querySelector(".profile-button");
 const navigationLinks = document.querySelectorAll(".sidebar-nav .nav-link");
-const savedName = localStorage.getItem("weatherUserName");
+const profileStatus = document.getElementById("profile-status");
+let savedName;
+try {
+  savedName = localStorage.getItem("weatherUserName");
+} catch (error) {
+  console.warn("Could not read nickname:", error);
+}
 
 function setProfileOpen(isOpen) {
   profileSetup.hidden = !isOpen;
@@ -495,7 +508,14 @@ typeMessage(savedName
 function loadFavorites() {
   try {
     const stored = JSON.parse(localStorage.getItem("favoriteCities"));
-    return Array.isArray(stored) ? stored.filter(city => city?.id != null) : [];
+    if (!Array.isArray(stored)) return [];
+    const citiesById = new Map();
+    for (const city of stored) {
+      if (city?.id == null || typeof city.name !== "string" ||
+          !Number.isFinite(city.latitude) || !Number.isFinite(city.longitude)) continue;
+      citiesById.set(city.id, city);
+    }
+    return [...citiesById.values()];
   } catch (error) {
     console.warn("Could not read saved cities:", error);
     return [];
@@ -504,6 +524,8 @@ function loadFavorites() {
 
 let favoriteCities = loadFavorites();
 let favoritesWeatherRequest;
+const favoritesStatus = document.getElementById("favorites-status");
+const favoriteCards = new Map();
 
 function isCitySaved(city) {
   return favoriteCities.some(favorite => favorite.id === city.id);
@@ -526,11 +548,12 @@ function toggleFavorite(city) {
     localStorage.setItem("favoriteCities", JSON.stringify(nextFavorites));
   } catch (error) {
     console.error("Could not save favorite cities:", error);
-    alert("Unable to update Saved Cities on this browser.");
+    favoritesStatus.textContent = "Could not update Saved Cities on this browser.";
     return;
   }
 
   favoriteCities = nextFavorites;
+  favoritesStatus.textContent = "";
   updateSaveButton();
   for (const [button, suggestion] of suggestionFavoriteButtons) {
     renderFavoriteButton(button, suggestion);
@@ -538,85 +561,85 @@ function toggleFavorite(city) {
   displayFavoriteCities();
 }
 
-async function displayFavoriteCities() {
+function createFavoriteCard(city) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "favorite-city-card";
+  button.dataset.cityId = String(city.id);
+
+  const icon = document.createElement("img");
+  icon.className = "favorite-weather-icon";
+  icon.alt = "";
+  icon.hidden = true;
+
+  const cityInfo = document.createElement("span");
+  cityInfo.className = "favorite-city-info";
+  const name = document.createElement("span");
+  name.className = "favorite-city-name";
+  name.textContent = city.name;
+  const country = document.createElement("span");
+  country.className = "favorite-city-country";
+  country.textContent = city.country ?? "";
+  cityInfo.append(name, country);
+
+  const weatherInfo = document.createElement("span");
+  weatherInfo.className = "favorite-weather-info";
+  const temperature = document.createElement("span");
+  temperature.className = "favorite-temperature";
+  const description = document.createElement("span");
+  description.className = "favorite-description";
+  description.textContent = "Loading weather…";
+  weatherInfo.append(temperature, description);
+
+  button.append(icon, cityInfo, weatherInfo);
+  button.addEventListener("click", () => {
+    selectedCity = city;
+    showWeather();
+  });
+  updateCurrentCityCard(button);
+
+  return { button, icon, temperature, description };
+}
+
+async function updateFavoriteWeather(city, card, signal) {
+  let current;
+  try {
+    const weather = await getWeather(city.latitude, city.longitude, signal);
+    current = weather?.current;
+  } catch (error) {
+    if (signal.aborted) return;
+    console.warn(`Could not load weather for ${city.name}:`, error);
+  }
+  if (signal.aborted) return;
+
+  const code = current?.weather_code;
+  const description = weatherDescriptions[code];
+  card.temperature.textContent = formatMeasurement(current?.temperature_2m, "°C");
+  card.description.textContent = description ?? (current ? "Unknown weather" : "Weather unavailable");
+  card.icon.hidden = !description;
+  if (description) card.icon.src = getWeatherIcon(code, current.is_day === 1);
+}
+
+function displayFavoriteCities() {
   favoritesWeatherRequest?.abort();
   const request = new AbortController();
   favoritesWeatherRequest = request;
-  favoritesContainer.replaceChildren();
+
+  const savedIds = new Set(favoriteCities.map(city => city.id));
+  for (const [id, card] of favoriteCards) {
+    if (savedIds.has(id)) continue;
+    card.button.remove();
+    favoriteCards.delete(id);
+  }
 
   for (const city of favoriteCities) {
-    let weatherData;
-    try {
-      weatherData = await getWeather(city.latitude, city.longitude, request.signal);
-    } catch (error) {
-      if (request.signal.aborted) return;
-      console.warn(`Could not load weather for ${city.name}:`, error);
+    let card = favoriteCards.get(city.id);
+    if (!card) {
+      card = createFavoriteCard(city);
+      favoriteCards.set(city.id, card);
+      favoritesContainer.appendChild(card.button);
     }
-    if (request.signal.aborted) return;
-
-    const current = weatherData?.current;
-    const temperature = current?.temperature_2m;
-    const code = current?.weather_code;
-    const description = current
-      ? weatherDescriptions[code] ?? "Unknown weather"
-      : "Weather unavailable";
-    const isDay = current?.is_day === 1;
-
-    const cityCards = document.createElement("button");
-    cityCards.type = "button";
-    cityCards.dataset.cityId = String(city.id);
-    cityCards.className = "favorite-city-card";
-
-    const cityName = document.createElement("span");
-    cityName.className = "favorite-city-name";
-    cityName.textContent = city.name;
-
-    const cityIcon = document.createElement("img");
-    cityIcon.className = "favorite-weather-icon";
-    cityIcon.src = getWeatherIcon(code, isDay);
-
-    const cityTemperature = document.createElement("span");
-    cityTemperature.className = "favorite-temperature";
-    cityTemperature.textContent = formatMeasurement(temperature, "°C");
-
-    const cityDescription = document.createElement("span");
-    cityDescription.className = "favorite-description";
-    cityDescription.textContent = description;
-
-    cityIcon.alt = "";
-    cityIcon.hidden = !current;
-    
-    // Group the city name and country
-    const cityInfo = document.createElement("span");
-    cityInfo.className = "favorite-city-info";
-
-    const cityCountry = document.createElement("span");
-    cityCountry.className = "favorite-city-country";
-    cityCountry.textContent = city.country;
-
-    cityInfo.appendChild(cityName);
-    cityInfo.appendChild(cityCountry);
-
-    // Group the temperature and description
-    const weatherInfo = document.createElement("span");
-    weatherInfo.className = "favorite-weather-info";
-
-    weatherInfo.appendChild(cityTemperature);
-    weatherInfo.appendChild(cityDescription);
-
-    // Add everything to the card
-    cityCards.appendChild(cityIcon);
-    cityCards.appendChild(cityInfo);
-    cityCards.appendChild(weatherInfo);
-
-    favoritesContainer.appendChild(cityCards);
-
-    updateCurrentCityCard(cityCards);
-
-    cityCards.addEventListener("click", () => {
-      selectedCity = city;
-      showWeather();
-    });
+    updateFavoriteWeather(city, card, request.signal);
   }
 }
 

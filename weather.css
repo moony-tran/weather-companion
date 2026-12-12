@@ -73,7 +73,8 @@ dd {
 
 button:focus-visible,
 a:focus-visible,
-input:focus-visible {
+input:focus-visible,
+#hourly-forecast-container:focus-visible {
   outline: 3px solid var(--color-primary);
   outline-offset: 3px;
 }
@@ -254,7 +255,6 @@ input:focus-visible {
   background: rgba(255, 255, 255, 0.85);
   color: var(--color-text);
   box-shadow: var(--shadow-card);
-  outline: none;
 }
 
 #city-search:focus {
@@ -266,7 +266,7 @@ input:focus-visible {
   padding: 0 28px;
   border: none;
   border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, #8983e6, #6259bf);
+  background: linear-gradient(135deg, var(--color-primary), #6259bf);
   color: var(--color-white);
   font-weight: 800;
   white-space: nowrap;
@@ -274,7 +274,7 @@ input:focus-visible {
 }
 
 #get-weather-btn:hover:not(:disabled) {
-  filter: brightness(1.07);
+  filter: brightness(0.95);
 }
 
 #get-weather-btn:disabled {
