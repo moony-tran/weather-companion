@@ -612,7 +612,7 @@ input:focus-visible {
   margin: 0;
 }
 
-.hourly-card p:first-child {
+.hourly-time {
   color: var(--color-text-muted);
   font-size: 0.9rem;
   font-weight: 800;

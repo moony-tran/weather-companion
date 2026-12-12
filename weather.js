@@ -248,75 +248,30 @@ async function showWeather() {
     if (weatherRequest !== request) return;
 
     const { current, hourly } = weatherData ?? {};
-    if (typeof current?.time !== "string" ||
-        ![hourly?.time, hourly?.temperature_2m, hourly?.weather_code, hourly?.is_day].every(Array.isArray)) {
+    if (typeof current?.time !== "string") {
       weatherStatus.textContent = `Weather data for ${city.name} is unavailable. Try again.`;
       return;
     }
 
-    const hourlyTimes = weatherData.hourly.time;
-    const currentTime = weatherData.current.time;
+    renderHourlyForecast(hourly, current.time);
+    updateElement("main-temperature", formatMeasurement(current.temperature_2m, "°C"));
+    updateElement("humidity", formatMeasurement(current.relative_humidity_2m, "%"));
+    updateElement("wind", formatMeasurement(current.wind_speed_10m, " m/s"));
+    updateElement("feels-like", formatMeasurement(current.apparent_temperature, "°C"));
+    updateElement("wind-gust", formatMeasurement(current.wind_gusts_10m, " m/s"));
+    updateElement("location", [city.name, city.country].filter(Boolean).join(", "));
 
-    const startIndex = hourlyTimes.findIndex((time) => {
-      return time >= currentTime;
-    });
+    const code = current.weather_code;
+    const isDay = current.is_day === 1;
+    const description = weatherDescriptions[code];
+    const advice = Number.isFinite(current.temperature_2m)
+      ? getWeatherAdvice(code, current.temperature_2m, isDay)
+      : "Take care and have a wonderful day! 💗";
+    updateElement("weather-main", description ?? "Weather condition unavailable");
 
-    const nextSixHours = hourlyTimes.slice(startIndex, startIndex + 6);
-    const nextSixTemperatures = weatherData.hourly.temperature_2m.slice(startIndex, startIndex + 6);
-    const nextSixWeatherCodes = weatherData.hourly.weather_code.slice(startIndex, startIndex + 6);
-    const nextSixIsDay = weatherData.hourly.is_day.slice(startIndex, startIndex + 6);
-
-    const hourlyCards = document.createDocumentFragment();
-
-    nextSixHours.forEach((time, index) => {
-      const temperature = nextSixTemperatures[index];
-      const code = nextSixWeatherCodes[index];
-      const isDay = nextSixIsDay[index];
-      const timePart = time.split("T")[1];
-      const hourString = timePart.split(":")[0];
-      const hour = Number(hourString);
-      const period = hour >= 12 ? "PM" : "AM"; 
-      const hour12 = (hour % 12) || 12;
-      const formattedTime = `${hour12} ${period}`;
-
-      const hourlyCard = document.createElement("div");
-      hourlyCard.className = "hourly-card";
-
-      const textTime = document.createElement("p");
-      textTime.textContent = `${formattedTime}`;
-
-      const textTemperature = document.createElement("p");
-      textTemperature.className = "hourly-temperature";
-      textTemperature.textContent = `${temperature}°C`;
-
-      const weatherIcon = document.createElement("img");
-      weatherIcon.src = getWeatherIcon(code, isDay);
-
-      hourlyCard.appendChild(textTime);
-      hourlyCard.appendChild(weatherIcon);
-      hourlyCard.appendChild(textTemperature)
-      hourlyCards.appendChild(hourlyCard);
-    });
-
-    hourlyContainer.replaceChildren(hourlyCards);
-
-    updateElement("main-temperature", weatherData.current?.temperature_2m, "°C");
-    updateElement("humidity", weatherData.current?.relative_humidity_2m, "%");
-    updateElement("wind", weatherData.current?.wind_speed_10m, " m/s");
-    updateElement("feels-like", weatherData.current?.apparent_temperature, "°C");
-    updateElement("wind-gust", weatherData.current?.wind_gusts_10m, " m/s");
-    updateElement("location", `${city.name}, ${city.country}`);
-    
-    const temperature = weatherData.current?.temperature_2m;
-    const code = weatherData.current?.weather_code; 
-    const isDay = weatherData.current?.is_day === 1;
-    const advice = getWeatherAdvice(code ,temperature, isDay);
-    const description = weatherDescriptions[code] ?? "Unknown weather";
-    updateElement("weather-main", description);
-
-    weatherIcon.src = getWeatherIcon(code, isDay);
-    weatherIcon.alt = description;
-    weatherIcon.hidden = false;
+    weatherIcon.hidden = !description;
+    if (description) weatherIcon.src = getWeatherIcon(code, isDay);
+    weatherIcon.alt = "";
     typeMessage(advice);
     displayedCity = city;
     updateSaveButton();
@@ -334,12 +289,69 @@ async function showWeather() {
   }
 }
 
-//update HTML element 
-function updateElement(id, value, unit = "") {
-  const element = document.getElementById(id);
+const forecastHours = 12;
+const hourlyHeading = document.getElementById("hourly-forecast-heading");
+const forecastTimestamp = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/;
 
-  element.textContent =
-    value == null ? "N/A" : `${value}${unit}`;
+function formatMeasurement(value, unit) {
+  return Number.isFinite(value) ? `${value}${unit}` : "N/A";
+}
+
+function renderHourlyForecast(hourly, currentTime) {
+  const cards = document.createDocumentFragment();
+  const times = Array.isArray(hourly?.time) ? hourly.time : [];
+  let count = 0;
+
+  for (const [index, timestamp] of times.entries()) {
+    const match = typeof timestamp === "string" && timestamp.match(forecastTimestamp);
+    if (!match || timestamp < currentTime) continue;
+
+    const hour = Number(match[1]);
+    const time = document.createElement("time");
+    time.className = "hourly-time";
+    time.dateTime = timestamp;
+    time.textContent = `${hour % 12 || 12} ${hour >= 12 ? "PM" : "AM"}`;
+
+    const card = document.createElement("div");
+    card.className = "hourly-card";
+    card.appendChild(time);
+
+    const code = hourly.weather_code?.[index];
+    const description = weatherDescriptions[code];
+    if (description) {
+      const icon = document.createElement("img");
+      icon.src = getWeatherIcon(code, hourly.is_day?.[index] === 1);
+      icon.alt = description;
+      card.appendChild(icon);
+    } else {
+      const unavailable = document.createElement("p");
+      unavailable.textContent = "Condition unavailable";
+      card.appendChild(unavailable);
+    }
+
+    const temperature = document.createElement("p");
+    temperature.className = "hourly-temperature";
+    temperature.textContent = formatMeasurement(hourly.temperature_2m?.[index], "°C");
+    card.appendChild(temperature);
+    cards.appendChild(card);
+
+    count++;
+    if (count === forecastHours) break;
+  }
+
+  hourlyHeading.textContent = count === forecastHours
+    ? `Next ${forecastHours} Hours`
+    : "Hourly Forecast";
+  if (count === 0) {
+    const unavailable = document.createElement("p");
+    unavailable.textContent = "Hourly forecast unavailable.";
+    cards.appendChild(unavailable);
+  }
+  hourlyContainer.replaceChildren(cards);
+}
+
+function updateElement(id, text) {
+  document.getElementById(id).textContent = text;
 }
 
 searchForm.addEventListener("submit", (event) => {
@@ -533,7 +545,7 @@ async function displayFavoriteCities() {
 
     const cityTemperature = document.createElement("p");
     cityTemperature.className = "favorite-temperature";
-    cityTemperature.textContent = temperature == null ? "N/A" : `${temperature}°C`;
+    cityTemperature.textContent = formatMeasurement(temperature, "°C");
 
     const cityDescription = document.createElement("p");
     cityDescription.className = "favorite-description";
