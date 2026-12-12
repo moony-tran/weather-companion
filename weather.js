@@ -211,42 +211,46 @@ document.addEventListener("pointerdown", (event) => {
   }
 });
 
-//fetch and return weather data
-async function getWeather(latitude, longitude) {
- try {
-    const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,is_day&hourly=temperature_2m,weather_code,is_day,weather_code&wind_speed_unit=ms&timezone=auto`);
-    if (!response.ok) {
-      throw new Error(`HTTP error: ${response.status}`);
-    }
-    const data = await response.json();
-    return data
-  } catch (error) {
-    console.error("There was an error ", error);
-    return null
+async function getWeather(latitude, longitude, signal) {
+  const url = new URL("https://api.open-meteo.com/v1/forecast");
+  url.search = new URLSearchParams({
+    latitude,
+    longitude,
+    current: "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,is_day",
+    hourly: "temperature_2m,weather_code,is_day",
+    wind_speed_unit: "ms",
+    timezone: "auto"
+  });
+
+  const response = await fetch(url, { signal });
+  if (!response.ok) {
+    throw new Error(`Weather request failed: HTTP ${response.status}`);
   }
+  return response.json();
 }
 
+const weatherStatus = document.getElementById("weather-status");
+let weatherRequest;
+
 async function showWeather() {
-  if (!selectedCity) {
-    return;
-  }
+  if (!selectedCity) return;
   const city = selectedCity;
 
+  weatherRequest?.abort();
+  const request = new AbortController();
+  weatherRequest = request;
   getWeatherBtn.textContent = "Loading...";
   getWeatherBtn.disabled = true;
+  weatherStatus.textContent = `Loading weather for ${city.name}…`;
 
   try {
-    const weatherData = await getWeather(
-    city.latitude,
-    city.longitude);
+    const weatherData = await getWeather(city.latitude, city.longitude, request.signal);
+    if (weatherRequest !== request) return;
 
-    if (!weatherData) {
-      alert("Something went wrong, please try again later");
-      return;
-    }
-
-    if (!weatherData?.current || !weatherData?.hourly) {
-      alert("Weather data is unavailable.");
+    const { current, hourly } = weatherData ?? {};
+    if (typeof current?.time !== "string" ||
+        ![hourly?.time, hourly?.temperature_2m, hourly?.weather_code, hourly?.is_day].every(Array.isArray)) {
+      weatherStatus.textContent = `Weather data for ${city.name} is unavailable. Try again.`;
       return;
     }
 
@@ -262,8 +266,7 @@ async function showWeather() {
     const nextSixWeatherCodes = weatherData.hourly.weather_code.slice(startIndex, startIndex + 6);
     const nextSixIsDay = weatherData.hourly.is_day.slice(startIndex, startIndex + 6);
 
-    hourlyContainer.innerHTML = "";
-    weatherIcon.alt = "Weather condition"
+    const hourlyCards = document.createDocumentFragment();
 
     nextSixHours.forEach((time, index) => {
       const temperature = nextSixTemperatures[index];
@@ -292,8 +295,10 @@ async function showWeather() {
       hourlyCard.appendChild(textTime);
       hourlyCard.appendChild(weatherIcon);
       hourlyCard.appendChild(textTemperature)
-      hourlyContainer.appendChild(hourlyCard);
+      hourlyCards.appendChild(hourlyCard);
     });
+
+    hourlyContainer.replaceChildren(hourlyCards);
 
     updateElement("main-temperature", weatherData.current?.temperature_2m, "°C");
     updateElement("humidity", weatherData.current?.relative_humidity_2m, "%");
@@ -315,15 +320,19 @@ async function showWeather() {
     typeMessage(advice);
     displayedCity = city;
     updateSaveButton();
-    console.log(weatherData.hourly);
+    weatherStatus.textContent = `Weather updated for ${city.name}.`;
   } catch (error) {
-  console.error("Failed to display weather:", error);
-  alert("Unable to display weather. Please try again.");
+    if (weatherRequest !== request) return;
+    console.error("Failed to display weather:", error);
+    weatherStatus.textContent = `Could not load weather for ${city.name}. Try again.`;
   } finally {
-    getWeatherBtn.textContent = "Get Weather";
-    getWeatherBtn.disabled = false;
+    if (weatherRequest === request) {
+      weatherRequest = undefined;
+      getWeatherBtn.textContent = "Get Weather";
+      getWeatherBtn.disabled = false;
+    }
   }
-} 
+}
 
 //update HTML element 
 function updateElement(id, value, unit = "") {
@@ -452,7 +461,7 @@ function loadFavorites() {
 }
 
 let favoriteCities = loadFavorites();
-let favoritesRenderVersion = 0;
+let favoritesWeatherRequest;
 
 function isCitySaved(city) {
   return favoriteCities.some(favorite => favorite.id === city.id);
@@ -488,14 +497,20 @@ function toggleFavorite(city) {
 }
 
 async function displayFavoriteCities() {
-  const renderVersion = ++favoritesRenderVersion;
+  favoritesWeatherRequest?.abort();
+  const request = new AbortController();
+  favoritesWeatherRequest = request;
   favoritesContainer.replaceChildren();
 
   for (const city of favoriteCities) {
-    const weatherData = await getWeather(city.latitude, city.longitude);
-    if (renderVersion !== favoritesRenderVersion) {
-      return;
+    let weatherData;
+    try {
+      weatherData = await getWeather(city.latitude, city.longitude, request.signal);
+    } catch (error) {
+      if (request.signal.aborted) return;
+      console.warn(`Could not load weather for ${city.name}:`, error);
     }
+    if (request.signal.aborted) return;
 
     const current = weatherData?.current;
     const temperature = current?.temperature_2m;
