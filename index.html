@@ -41,7 +41,7 @@
           <p>Let's check the weather today. How's your day going?</p>
         </div>
 
-        <button class="profile-button" type="button">
+        <button class="profile-button" type="button" aria-controls="settings" aria-expanded="true">
           ♙ My Profile
         </button>
       </header>
@@ -189,9 +189,10 @@
                 alt="Your friendly weather companion"
               >
 
-              <p id="companion-message" aria-live="polite">
+              <p id="companion-message" aria-hidden="true">
                 Hello! Let's see what the weather is like today.
               </p>
+              <p id="companion-announcement" class="visually-hidden" role="status" aria-atomic="true"></p>
             </div>
 
           </section>
@@ -202,7 +203,7 @@
               <h2><span aria-hidden="true">◷</span> <span id="hourly-forecast-heading">Hourly Forecast</span></h2>
             </div>
 
-            <div id="hourly-forecast-container"></div>
+            <div id="hourly-forecast-container" role="region" aria-labelledby="hourly-forecast-heading" tabindex="-1"></div>
           </section>
 
         </div>

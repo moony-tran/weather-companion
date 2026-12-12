@@ -275,6 +275,7 @@ async function showWeather() {
     typeMessage(advice);
     displayedCity = city;
     updateSaveButton();
+    updateCurrentCityCards();
     weatherStatus.textContent = `Weather updated for ${city.name}.`;
   } catch (error) {
     if (weatherRequest !== request) return;
@@ -348,6 +349,7 @@ function renderHourlyForecast(hourly, currentTime) {
     cards.appendChild(unavailable);
   }
   hourlyContainer.replaceChildren(cards);
+  hourlyContainer.tabIndex = count > 0 ? 0 : -1;
 }
 
 function updateElement(id, text) {
@@ -398,24 +400,43 @@ function getWeatherAdvice(code, temperature, isDay) {
   }
 }
 
+const companionAnnouncement = document.getElementById("companion-announcement");
+const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 let typingTimer;
+let latestMessage = "";
+
+function finishTyping() {
+  clearInterval(typingTimer);
+  typingTimer = undefined;
+  companionMessage.textContent = latestMessage;
+}
 
 function typeMessage(message) {
   clearInterval(typingTimer);
-  companionMessage.textContent = "";
+  typingTimer = undefined;
+  latestMessage = message;
+  companionAnnouncement.textContent = message;
 
+  if (motionPreference.matches) {
+    finishTyping();
+    return;
+  }
+
+  const characters = typeof Intl.Segmenter === "function"
+    ? Array.from(new Intl.Segmenter().segment(message), part => part.segment)
+    : Array.from(message);
+  companionMessage.textContent = "";
   let index = 0;
 
   typingTimer = setInterval(() => {
-    if (index >= message.length) {
-      clearInterval(typingTimer);
-      return;
-    }
-
-    companionMessage.textContent += message[index];
-    index++;
+    companionMessage.textContent += characters[index++];
+    if (index === characters.length) finishTyping();
   }, 40);
 }
+
+motionPreference.addEventListener("change", (event) => {
+  if (event.matches && typingTimer !== undefined) finishTyping();
+});
 
 profileForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -424,43 +445,52 @@ profileForm.addEventListener("submit", (event) => {
   if (!userName) {
     return;
   }
-  saveUserName(userName)
-  typeMessage(`Nice to meet you, ${userName}!💗`)
-  updateProfileUI()
+  localStorage.setItem("weatherUserName", userName);
+  typeMessage(`Nice to meet you, ${userName}! 💗`);
+  setProfileOpen(false);
+  profileButton.focus();
 });
 
-function saveUserName(name) {
-  localStorage.setItem("weatherUserName", name)
+const profileSetup = document.getElementById("settings");
+const profileButton = document.querySelector(".profile-button");
+const navigationLinks = document.querySelectorAll(".sidebar-nav .nav-link");
+const savedName = localStorage.getItem("weatherUserName");
+
+function setProfileOpen(isOpen) {
+  profileSetup.hidden = !isOpen;
+  profileButton.setAttribute("aria-expanded", String(isOpen));
 }
 
-function getUserName() {
-  const savedName = localStorage.getItem("weatherUserName");
-  if (!savedName) {
-    return "friend";
+profileButton.addEventListener("click", () => {
+  const opening = profileSetup.hidden;
+  setProfileOpen(opening);
+  if (opening) userNameInput.focus();
+});
+
+function syncNavigation() {
+  const hash = window.location.hash || "#home";
+  for (const link of navigationLinks) {
+    const isCurrent = link.hash === hash;
+    link.classList.toggle("active", isCurrent);
+    if (isCurrent) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
   }
-  return savedName;
+  if (hash === "#settings") setProfileOpen(true);
 }
 
-function greetUser() {
-  const savedName = localStorage.getItem("weatherUserName");
-  if (savedName) {
-    return typeMessage(`Welcome back, ${savedName}! ☁️`);
-  } else {
-    typeMessage("Hi there! What should I call you? 💗")
-  };
+for (const link of navigationLinks) {
+  if (link.hash === "#settings") {
+    link.addEventListener("click", () => setProfileOpen(true));
+  }
 }
+window.addEventListener("hashchange", syncNavigation);
 
-greetUser();
-
-const profileSetup = document.querySelector(".profile-setup");
-
-function updateProfileUI() {
-  const savedName = localStorage.getItem("weatherUserName");
-
-  profileSetup.hidden = Boolean(savedName);
-}
-
-updateProfileUI();
+setProfileOpen(!savedName);
+syncNavigation();
+userNameInput.value = savedName ?? "";
+typeMessage(savedName
+  ? `Welcome back, ${savedName}! ☁️`
+  : "Hi there! What should I call you? 💗");
 
 function loadFavorites() {
   try {
@@ -532,10 +562,12 @@ async function displayFavoriteCities() {
       : "Weather unavailable";
     const isDay = current?.is_day === 1;
 
-    const cityCards = document.createElement("div");
+    const cityCards = document.createElement("button");
+    cityCards.type = "button";
+    cityCards.dataset.cityId = String(city.id);
     cityCards.className = "favorite-city-card";
 
-    const cityName = document.createElement("h3");
+    const cityName = document.createElement("span");
     cityName.className = "favorite-city-name";
     cityName.textContent = city.name;
 
@@ -543,11 +575,11 @@ async function displayFavoriteCities() {
     cityIcon.className = "favorite-weather-icon";
     cityIcon.src = getWeatherIcon(code, isDay);
 
-    const cityTemperature = document.createElement("p");
+    const cityTemperature = document.createElement("span");
     cityTemperature.className = "favorite-temperature";
     cityTemperature.textContent = formatMeasurement(temperature, "°C");
 
-    const cityDescription = document.createElement("p");
+    const cityDescription = document.createElement("span");
     cityDescription.className = "favorite-description";
     cityDescription.textContent = description;
 
@@ -555,10 +587,10 @@ async function displayFavoriteCities() {
     cityIcon.hidden = !current;
     
     // Group the city name and country
-    const cityInfo = document.createElement("div");
+    const cityInfo = document.createElement("span");
     cityInfo.className = "favorite-city-info";
 
-    const cityCountry = document.createElement("p");
+    const cityCountry = document.createElement("span");
     cityCountry.className = "favorite-city-country";
     cityCountry.textContent = city.country;
 
@@ -566,7 +598,7 @@ async function displayFavoriteCities() {
     cityInfo.appendChild(cityCountry);
 
     // Group the temperature and description
-    const weatherInfo = document.createElement("div");
+    const weatherInfo = document.createElement("span");
     weatherInfo.className = "favorite-weather-info";
 
     weatherInfo.appendChild(cityTemperature);
@@ -579,22 +611,24 @@ async function displayFavoriteCities() {
 
     favoritesContainer.appendChild(cityCards);
 
-    // Highlight the selected city
-    if (selectedCity?.id === city.id) {
-      cityCards.classList.add("is-selected");
-    }
+    updateCurrentCityCard(cityCards);
 
     cityCards.addEventListener("click", () => {
       selectedCity = city;
-
-      document.querySelectorAll(".favorite-city-card")
-        .forEach(card => card.classList.remove("is-selected"));
-
-      cityCards.classList.add("is-selected");
-
       showWeather();
     });
   }
+}
+
+function updateCurrentCityCard(card) {
+  const isCurrent = displayedCity != null && card.dataset.cityId === String(displayedCity.id);
+  card.classList.toggle("is-selected", isCurrent);
+  if (isCurrent) card.setAttribute("aria-current", "true");
+  else card.removeAttribute("aria-current");
+}
+
+function updateCurrentCityCards() {
+  favoritesContainer.querySelectorAll(".favorite-city-card").forEach(updateCurrentCityCard);
 }
 
 function getWeatherIcon(code, isDay) {

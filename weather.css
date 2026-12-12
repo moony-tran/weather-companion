@@ -78,6 +78,16 @@ input:focus-visible {
   outline-offset: 3px;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ===== 2. APP LAYOUT ===== */
 
 .app-layout {
@@ -365,6 +375,9 @@ input:focus-visible {
 
 .favorite-city-card {
   display: flex;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
   flex-direction: row;
   align-items: center;
   text-align: left;
@@ -403,12 +416,14 @@ input:focus-visible {
 }
 
 .favorite-city-name {
+  display: block;
   margin: 0;
   font-size: 1.05rem;
   font-weight: 900;
 }
 
 .favorite-city-country {
+  display: block;
   margin: 3px 0 0;
   color: var(--color-text-muted);
   font-size: 0.8rem;
@@ -419,12 +434,14 @@ input:focus-visible {
 }
 
 .favorite-temperature {
+  display: block;
   margin: 0;
   font-size: 1.3rem;
   font-weight: 900;
 }
 
 .favorite-description {
+  display: block;
   margin: 4px 0 0;
   color: var(--color-text-muted);
   font-size: 0.75rem;
@@ -752,6 +769,15 @@ input:focus-visible {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+
+  .favorite-city-card:hover,
+  .save-city-btn:hover {
+    transform: none;
+  }
+
+  #hourly-forecast-container {
+    scroll-snap-type: none;
   }
 }
 
