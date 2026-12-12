@@ -1,10 +1,11 @@
+const searchForm = document.getElementById("search-form");
 const getWeatherBtn = document.getElementById("get-weather-btn");
 const weatherIcon = document.getElementById("weather-icon");
 const citySearch = document.getElementById("city-search");
 const container = document.getElementById("city-suggestions");
 const companionMessage = document.getElementById("companion-message");
 const userNameInput = document.getElementById("user-name");
-const saveNameBtn = document.getElementById("save-name-btn");
+const profileForm = document.getElementById("profile-form");
 const favoritesContainer = document.querySelector(".favorite-cities-container");
 const hourlyContainer = document.getElementById("hourly-forecast-container");
 const saveCityBtn = document.getElementById("save-city-btn");
@@ -45,81 +46,169 @@ const weatherIcons = {
   95: "icons/thunderstorms.svg"
 };
 
-async function searchCities(query) {
-  try {
-    const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=en&format=json`);
-    if (!response.ok) {
-      throw new Error(`HTTP error: ${response.status}`);
-    }
-    const data = await response.json();
-    return data.results ?? []
-  } catch (error) {
-    console.error("There was an error ", error);
-    return []
+async function searchCities(query, signal) {
+  const response = await fetch(
+    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=en&format=json`,
+    { signal }
+  );
+  if (!response.ok) {
+    throw new Error(`HTTP error: ${response.status}`);
   }
+  const data = await response.json();
+  return data.results ?? [];
 }
 
 let selectedCity = null;
-let searchTimer; //debouncing
+let displayedCity = null;
+const suggestionFavoriteButtons = new Map();
+const searchStatus = document.getElementById("city-search-status");
+let searchTimer;
+let searchRequest;
+let suggestions = [];
+let activeRow = -1;
+let activeColumn = 0;
+
+function closeSuggestions() {
+  clearTimeout(searchTimer);
+  searchTimer = undefined;
+  searchRequest?.abort();
+  searchRequest = undefined;
+  suggestions = [];
+  activeRow = -1;
+  activeColumn = 0;
+  container.replaceChildren();
+  suggestionFavoriteButtons.clear();
+  citySearch.setAttribute("aria-expanded", "false");
+  citySearch.removeAttribute("aria-activedescendant");
+  searchStatus.textContent = "";
+}
+
+function selectSuggestion(city) {
+  selectedCity = city;
+  citySearch.value = city.name;
+  closeSuggestions();
+  citySearch.focus();
+}
 
 function displaySuggestions(cities) {
-  container.innerHTML = "";
+  suggestions = cities.map((city, index) => {
+    const row = document.createElement("div");
+    row.setAttribute("role", "row");
+    row.setAttribute("aria-selected", "false");
 
-  cities.forEach(city => {
-    const cityInfo = document.createElement("div");
-    cityInfo.textContent = `${city.name}, ${city.country}`;
-    container.appendChild(cityInfo);
-    cityInfo.addEventListener("click", () => {
-      citySearch.value = city.name
-      container.innerHTML = "";
-      selectedCity = city;
-    });
-    const alreadySaved = favoriteCities.some(
-      favorite => favorite.id === city.id
-    );
+    const label = document.createElement("span");
+    label.id = `city-suggestion-${index}`;
+    label.setAttribute("role", "gridcell");
+    label.textContent = [city.name, city.country].filter(Boolean).join(", ");
+
+    const favoriteCell = document.createElement("span");
+    favoriteCell.setAttribute("role", "gridcell");
     const heartBtn = document.createElement("button");
+    heartBtn.id = `city-suggestion-favorite-${index}`;
     heartBtn.className = "favorite-btn";
     heartBtn.type = "button";
-    cityInfo.appendChild(heartBtn);
-    heartBtn.textContent = alreadySaved ? "♥" : "♡";
-    heartBtn.classList.toggle("is-saved", alreadySaved);
+    heartBtn.tabIndex = -1;
+    suggestionFavoriteButtons.set(heartBtn, city);
+    renderFavoriteButton(heartBtn, city);
     heartBtn.addEventListener("click", (event) => {
       event.stopPropagation();
-      const isFavorite = favoriteCities.some(
-        favorite => favorite.id === city.id
-      );
-      if (isFavorite) {
-        removeFavorite(city.id);
-        heartBtn.textContent = "♡";
-      } else {
-        addFavorite(city);
-        heartBtn.textContent = "♥";
-      }
-    })
+      toggleFavorite(city);
+    });
+
+    row.addEventListener("click", () => selectSuggestion(city));
+    favoriteCell.appendChild(heartBtn);
+    row.append(label, favoriteCell);
+    container.appendChild(row);
+    return { city, row, label, heartBtn };
   });
+
+  citySearch.setAttribute("aria-expanded", String(suggestions.length > 0));
+  searchStatus.textContent = suggestions.length ? "" : "No cities found.";
+}
+
+function setActiveSuggestion(index, column) {
+  suggestions[activeRow]?.row.setAttribute("aria-selected", "false");
+  suggestions[activeRow]?.heartBtn.classList.remove("is-keyboard-active");
+  activeRow = index;
+  activeColumn = column;
+
+  const { row, label, heartBtn } = suggestions[index];
+  row.setAttribute("aria-selected", "true");
+  heartBtn.classList.toggle("is-keyboard-active", column === 1);
+  citySearch.setAttribute("aria-activedescendant", column === 1 ? heartBtn.id : label.id);
+  row.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
 }
 
 citySearch.addEventListener("input", () => {
   selectedCity = null;
   const query = citySearch.value.trim();
-  container.innerHTML = "";
-
-  clearTimeout(searchTimer); // Cancel the previous timer
-
-  if (query.length < 2) {
-    return;
-  } 
+  closeSuggestions();
+  if (query.length < 2) return;
 
   searchTimer = setTimeout(async () => {
-    const cities = await searchCities(query);
-
-    if (citySearch.value.trim() !== query || selectedCity) {
-    return;
+    searchTimer = undefined;
+    const request = new AbortController();
+    searchRequest = request;
+    try {
+      const cities = await searchCities(query, request.signal);
+      if (searchRequest === request) displaySuggestions(cities);
+    } catch (error) {
+      if (searchRequest !== request) return;
+      console.error("Could not search cities:", error);
+      searchStatus.textContent = "Could not load suggestions. Try again.";
+    } finally {
+      if (searchRequest === request) searchRequest = undefined;
     }
-
-    displaySuggestions(cities)
-    console.log("Searching for:", query);
   }, 300);
+});
+
+citySearch.addEventListener("keydown", (event) => {
+  if (event.isComposing) return;
+  if (event.key === "Tab") {
+    closeSuggestions();
+    return;
+  }
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+  if (event.key === "Escape" && (searchTimer !== undefined || searchRequest || suggestions.length)) {
+    event.preventDefault();
+    closeSuggestions();
+    return;
+  }
+  if (!suggestions.length) return;
+
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const direction = event.key === "ArrowDown" ? 1 : -1;
+    const nextRow = activeRow === -1
+      ? (direction === 1 ? 0 : suggestions.length - 1)
+      : Math.max(0, Math.min(activeRow + direction, suggestions.length - 1));
+    setActiveSuggestion(nextRow, activeColumn);
+  } else if (activeRow !== -1 && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+    event.preventDefault();
+    setActiveSuggestion(activeRow, event.key === "ArrowRight" ? 1 : 0);
+  } else if (activeRow !== -1 && event.key === "Enter") {
+    event.preventDefault();
+    const { city } = suggestions[activeRow];
+    if (activeColumn === 1) {
+      if (!event.repeat) toggleFavorite(city);
+    } else {
+      selectSuggestion(city);
+    }
+  }
+});
+
+// Keep the input focused when a suggestion or its favorite button is clicked.
+container.addEventListener("mousedown", event => event.preventDefault());
+searchForm.addEventListener("focusout", (event) => {
+  if (event.relatedTarget && !container.contains(event.relatedTarget)) {
+    closeSuggestions();
+  }
+});
+document.addEventListener("pointerdown", (event) => {
+  if (event.target !== citySearch && !container.contains(event.target)) {
+    closeSuggestions();
+  }
 });
 
 //fetch and return weather data
@@ -224,6 +313,7 @@ async function showWeather() {
     weatherIcon.alt = description;
     weatherIcon.hidden = false;
     typeMessage(advice);
+    displayedCity = city;
     updateSaveButton();
     console.log(weatherData.hourly);
   } catch (error) {
@@ -243,7 +333,16 @@ function updateElement(id, value, unit = "") {
     value == null ? "N/A" : `${value}${unit}`;
 }
 
-getWeatherBtn.addEventListener("click", showWeather);
+searchForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!selectedCity) {
+    searchStatus.textContent = "Choose a city from the suggestions first.";
+    citySearch.focus();
+    return;
+  }
+  closeSuggestions();
+  showWeather();
+});
 
 function getWeatherAdvice(code, temperature, isDay) {
   const cloudyCodes = [1, 2, 3];
@@ -297,7 +396,9 @@ function typeMessage(message) {
   }, 40);
 }
 
-saveNameBtn.addEventListener("click", () => {
+profileForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+
   const userName = userNameInput.value.trim();
   if (!userName) {
     return;
@@ -340,43 +441,69 @@ function updateProfileUI() {
 
 updateProfileUI();
 
-let favoriteCities = JSON.parse(
-  localStorage.getItem("favoriteCities")
-) ?? []; 
-function saveFavorites() {
-  const favoritesJSON = JSON.stringify(favoriteCities);
-  localStorage.setItem("favoriteCities", favoritesJSON);
-}
-
-function addFavorite(city) {
-  const alreadySaved = favoriteCities.some(favorite => favorite.id === city.id);
-  if (alreadySaved) {
-    return 
+function loadFavorites() {
+  try {
+    const stored = JSON.parse(localStorage.getItem("favoriteCities"));
+    return Array.isArray(stored) ? stored.filter(city => city?.id != null) : [];
+  } catch (error) {
+    console.warn("Could not read saved cities:", error);
+    return [];
   }
-  favoriteCities.push(city);
-  saveFavorites();
-  displayFavoriteCities();
 }
 
-function removeFavorite(cityId) {
-  favoriteCities = favoriteCities.filter(favorite => favorite.id !== cityId);
-  saveFavorites();
+let favoriteCities = loadFavorites();
+let favoritesRenderVersion = 0;
+
+function isCitySaved(city) {
+  return favoriteCities.some(favorite => favorite.id === city.id);
+}
+
+function renderFavoriteButton(button, city) {
+  const isSaved = isCitySaved(city);
+  button.textContent = isSaved ? "♥" : "♡";
+  button.classList.toggle("is-saved", isSaved);
+  button.setAttribute("aria-pressed", String(isSaved));
+  button.setAttribute("aria-label", `Save ${city.name} to favorites`);
+}
+
+function toggleFavorite(city) {
+  const nextFavorites = isCitySaved(city)
+    ? favoriteCities.filter(favorite => favorite.id !== city.id)
+    : [...favoriteCities, city];
+
+  try {
+    localStorage.setItem("favoriteCities", JSON.stringify(nextFavorites));
+  } catch (error) {
+    console.error("Could not save favorite cities:", error);
+    alert("Unable to update Saved Cities on this browser.");
+    return;
+  }
+
+  favoriteCities = nextFavorites;
+  updateSaveButton();
+  for (const [button, suggestion] of suggestionFavoriteButtons) {
+    renderFavoriteButton(button, suggestion);
+  }
   displayFavoriteCities();
 }
 
 async function displayFavoriteCities() {
-  favoritesContainer.innerHTML = "";
+  const renderVersion = ++favoritesRenderVersion;
+  favoritesContainer.replaceChildren();
 
   for (const city of favoriteCities) {
-    
     const weatherData = await getWeather(city.latitude, city.longitude);
+    if (renderVersion !== favoritesRenderVersion) {
+      return;
+    }
 
-    if (!weatherData?.current) 
-      continue
-    const temperature = weatherData.current.temperature_2m;
-    const code = weatherData.current.weather_code;
-    const description = weatherDescriptions[code] ?? "Unknown weather";
-    const isDay = weatherData.current.is_day === 1;
+    const current = weatherData?.current;
+    const temperature = current?.temperature_2m;
+    const code = current?.weather_code;
+    const description = current
+      ? weatherDescriptions[code] ?? "Unknown weather"
+      : "Weather unavailable";
+    const isDay = current?.is_day === 1;
 
     const cityCards = document.createElement("div");
     cityCards.className = "favorite-city-card";
@@ -391,13 +518,14 @@ async function displayFavoriteCities() {
 
     const cityTemperature = document.createElement("p");
     cityTemperature.className = "favorite-temperature";
-    cityTemperature.textContent = `${temperature}°C`;
+    cityTemperature.textContent = temperature == null ? "N/A" : `${temperature}°C`;
 
     const cityDescription = document.createElement("p");
     cityDescription.className = "favorite-description";
     cityDescription.textContent = description;
 
-    cityIcon.alt = description;
+    cityIcon.alt = "";
+    cityIcon.hidden = !current;
     
     // Group the city name and country
     const cityInfo = document.createElement("div");
@@ -469,52 +597,14 @@ function getWeatherIcon(code, isDay) {
 displayFavoriteCities(); 
 
 function updateSaveButton() {
-  if (!selectedCity) {
-    saveCityBtn.hidden = true;
-    return;
+  saveCityBtn.hidden = !displayedCity;
+  if (displayedCity) {
+    renderFavoriteButton(saveCityBtn, displayedCity);
   }
-
-  saveCityBtn.hidden = false;
-
-  const isSaved = favoriteCities.some(
-    city => city.id === selectedCity.id
-  );
-
-  saveCityBtn.textContent = isSaved ? "♥" : "♡";
-  saveCityBtn.classList.toggle("is-saved", isSaved);
-  saveCityBtn.setAttribute("aria-pressed", String(isSaved));
-  saveCityBtn.setAttribute(
-    "aria-label",
-    isSaved ? "Remove city from favorites" : "Save city"
-  );
-
-  saveCityBtn.addEventListener("click", () => {
-  if (!selectedCity) return;
-
-  const isSaved = favoriteCities.some(
-    city => city.id === selectedCity.id
-  );
-
-  if (isSaved) {
-    removeFavorite(selectedCity.id);
-  } else {
-    addFavorite(selectedCity);
-  }
-
-  updateSaveButton();
-    if (isFavorite) {
-    removeFavorite(city.id);
-    } else {
-      addFavorite(city);
-    }
-
-    const nowSaved = favoriteCities.some(
-      favorite => favorite.id === city.id
-    );
-
-    heartBtn.textContent = nowSaved ? "♥" : "♡";
-    heartBtn.classList.toggle("is-saved", nowSaved);
-
-    updateSaveButton();
-  });
 }
+
+saveCityBtn.addEventListener("click", () => {
+  if (displayedCity) {
+    toggleFavorite(displayedCity);
+  }
+});

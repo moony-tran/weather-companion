@@ -280,6 +280,8 @@ input:focus-visible {
   left: 0;
   right: 0;
   z-index: 20;
+  max-height: min(280px, 50dvh);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -294,13 +296,25 @@ input:focus-visible {
 }
 
 #city-suggestions > div {
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
   padding: 13px 18px;
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
-#city-suggestions > div:hover {
+#city-suggestions > div:hover,
+#city-suggestions > [aria-selected="true"] {
   background: #efedff;
+}
+
+.favorite-btn.is-keyboard-active {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+#city-search-status:not(:empty) {
+  margin-top: 8px;
 }
 
 /* ===== 7. DASHBOARD GRID ===== */

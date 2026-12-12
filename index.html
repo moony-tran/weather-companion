@@ -85,17 +85,19 @@
               required
               role="combobox"
               aria-autocomplete="list"
+              aria-haspopup="grid"
               aria-controls="city-suggestions"
               aria-expanded="false"
             >
 
-            <div id="city-suggestions" role="listbox" aria-label="City suggestions"></div>
+            <div id="city-suggestions" role="grid" aria-label="City suggestions"></div>
           </div>
 
           <button id="get-weather-btn" class="btn-primary get-weather-btn" type="submit">
             Get Weather
           </button>
         </form>
+        <div id="city-search-status" role="status"></div>
       </section>
 
       <!-- DASHBOARD CONTENT -->
